@@ -11,7 +11,7 @@ from pathlib import Path
 
 import torch
 
-ABI_VERSION = 1
+ABI_VERSION = 2
 LIB_PATH = Path(__file__).resolve().parent.parent / "build" / "libbloxy.so"
 
 _lib: ctypes.CDLL | None = None
@@ -38,6 +38,20 @@ def lib() -> ctypes.CDLL:
     cdll.bloxy_sync.restype = ctypes.c_int
     cdll.bloxy_hello_axpb.restype = ctypes.c_int
     cdll.bloxy_hello_axpb.argtypes = [ctypes.c_void_p, ctypes.c_int64, ctypes.c_float, ctypes.c_float]
+
+    cdll.bloxy_wait.restype = ctypes.c_int
+    cdll.bloxy_wait.argtypes = [ctypes.c_int]
+    cdll.bloxy_names.restype = ctypes.c_char_p
+    cdll.bloxy_names.argtypes = [ctypes.c_int]
+    cdll.bloxy_const.restype = ctypes.c_int
+    cdll.bloxy_const.argtypes = [ctypes.c_int]
+    cdll.bloxy_default_fparams.restype = None
+    cdll.bloxy_default_fparams.argtypes = [ctypes.c_void_p]
+    for fn in (cdll.bloxy_env_reset, cdll.bloxy_env_step):
+        fn.restype = ctypes.c_int
+        fn.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int]
+    cdll.bloxy_philox.restype = None
+    cdll.bloxy_philox.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p]
 
     got = cdll.bloxy_abi_version()
     if got != ABI_VERSION:
@@ -74,3 +88,34 @@ def sync() -> None:
 def hello_axpb(x: torch.Tensor, a: float, b: float) -> None:
     """Phase 0 dummy op: x <- a * x + b, in place on the GPU."""
     check(lib().bloxy_hello_axpb(dptr(x, torch.float32), x.numel(), a, b))
+
+
+def wait(poll_us: int = 200) -> None:
+    """Block until the GPU has finished everything queued, sleeping instead of spinning."""
+    check(lib().bloxy_wait(poll_us))
+
+
+def names(which: int) -> list[str]:
+    """0 int params, 1 float params, 2 float state rows, 3 int state rows."""
+    return [s for s in lib().bloxy_names(which).decode().split(",") if s]
+
+
+def const(which: int) -> int:
+    """0 NAUX, 1 NINFO, 2 KSC, 3 NSC, 4 KCOIN."""
+    return lib().bloxy_const(which)
+
+
+def default_fparams() -> dict[str, float]:
+    keys = names(1)
+    buf = (ctypes.c_float * len(keys))()
+    lib().bloxy_default_fparams(buf)
+    return dict(zip(keys, buf))
+
+
+def philox(ctr: tuple[int, int, int, int], key: tuple[int, int]) -> tuple[int, ...]:
+    """The kernels' Philox4x32-10, run on the host (for tests)."""
+    c = (ctypes.c_uint32 * 4)(*ctr)
+    k = (ctypes.c_uint32 * 2)(*key)
+    out = (ctypes.c_uint32 * 4)()
+    lib().bloxy_philox(c, k, out)
+    return tuple(out)

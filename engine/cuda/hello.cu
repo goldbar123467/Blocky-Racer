@@ -1,5 +1,6 @@
 // Phase 0 dummy kernel: x[i] = a * x[i] + b, in place on a PyTorch-owned buffer.
 #include <cuda_runtime.h>
+#include <unistd.h>
 
 #include "bloxy.h"
 
@@ -17,6 +18,23 @@ int bloxy_launch_hello_axpb(float* x, int64_t n, float a, float b) {
 }
 
 int bloxy_cuda_sync() { return (int)cudaDeviceSynchronize(); }
+
+// Wait for everything queued on the default stream, sleeping between polls instead of
+// spinning a CPU core (cudaDeviceSynchronize spins under PyTorch's context flags).
+int bloxy_cuda_wait(int poll_us) {
+    cudaEvent_t ev;
+    cudaError_t err = cudaEventCreateWithFlags(&ev, cudaEventDisableTiming);
+    if (err != cudaSuccess) return (int)err;
+    err = cudaEventRecord(ev, 0);
+    while (err == cudaSuccess) {
+        err = cudaEventQuery(ev);
+        if (err != cudaErrorNotReady) break;
+        usleep(poll_us > 0 ? poll_us : 100);
+        err = cudaSuccess;
+    }
+    cudaEventDestroy(ev);
+    return (int)err;
+}
 
 const char* bloxy_cuda_error_string(int code) {
     return cudaGetErrorString((cudaError_t)code);
