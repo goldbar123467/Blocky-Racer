@@ -11,3 +11,7 @@ data/*.duckdb
 data/*.duckdb.wal
 data/parquet/
 out/
+art/*.blend
+art/*.blend1
+data/real_tracks/raw/
+art/renders/*.png
