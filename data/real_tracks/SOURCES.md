@@ -44,3 +44,19 @@ out tags geom qt;
 * `sport=motor` in OSM is a mixed bag (stock-car ovals, autograss, motocross, test
   tracks, club circuits). They are labelled `oval` / `other` and are not part of the
   scorer's default reference.
+
+## Licence of the derived files in this folder
+
+`tracks.npz`, `features.npz` and `tokens.json` are derived from the three sources above
+and keep their terms:
+
+* Tracks with source `osm` contain information from OpenStreetMap, which is made available
+  under the Open Database License (ODbL) 1.0: https://opendatacommons.org/licenses/odbl/1-0/
+  © OpenStreetMap contributors, https://www.openstreetmap.org/copyright. That part of
+  these files is offered under the ODbL as well.
+* Tracks with source `tum` come from the TUM racetrack-database, LGPL-3.0:
+  https://github.com/TUMFTM/racetrack-database
+* Tracks with source `bacinger` come from bacinger/f1-circuits, MIT:
+  https://github.com/bacinger/f1-circuits
+
+The `source` field of each track in `tracks.npz` says which of these applies to it.
