@@ -35,6 +35,8 @@ web view must use the same values.
 - The wall tiles that touch the road are the barrier (cream and grey checker, red and
   cream in corners). Wall tiles behind them are a raised hedge bank, not more barrier.
 - Painted lines (checkpoints, start checker) are thin and follow the track direction.
+- Shortcuts are sunken sandy-dirt corridors cut through the barrier; coins are small
+  gold slabs standing on the road, facing along the track.
 - Light: one low warm sun (about 31 degrees up) with a blue sky fill, so shadow sides go
   cool. Shadows must be visible and soft-edged, not black.
 - Karts: blocky, 8-sided wheels, saturated body colour, contrasting helmet and wings.
@@ -49,6 +51,7 @@ web view must use the same values.
 - The road edges are smooth, continuous bright lines. They are the one non-blocky
   element and they carry the shape of the track.
 - Karts are self-lit in their livery colour, each on a ground ring of the same colour.
+- Shortcuts are road plates with an amber grid; coins are small yellow diamonds.
 - Bloom is on, but restrained: lines glow, they do not smear into fog.
 
 ## Karts and liveries
@@ -65,6 +68,8 @@ web view must use the same values.
 Blender 5.3 runs on Windows and is driven live through the Blender MCP server. It must be
 open with the "MCP for Blender" add-on running.
 
+- Tracks come from `engine/trackgen.py` (96x96 tiles, road 4 tiles wide); the track
+  JSON Blender reads is written by `uv run python -m engine.trackgen out/tracks <seed>`.
 - Build and render both looks: `art/render.sh [seed] [voxel|holo ...]`. Renders go to
   `art/renders/<style>_<grid|mid|overview>.png` (git keeps the `.jpg` copies); scenes "Voxel" and "Holo" are replaced
   in the open file (`art/lookdev.blend`, not committed).

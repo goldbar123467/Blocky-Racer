@@ -137,3 +137,19 @@ class RacerEnv:
     def i(self, name: str) -> torch.Tensor:
         """An int state row, e.g. i("lap_count"): a view, not a copy."""
         return self.si[self.si_names.index(name)]
+
+
+def follow_centreline(env: RacerEnv, lookahead: float = 5.0) -> torch.Tensor:
+    """A simple scripted driver: steer at a point a few tiles ahead on the centreline,
+    lift when it is far off the nose. Used for tests, demos and sanity checks."""
+    bank = env.bank
+    slot = env.i("track_slot").long()
+    ds = bank.length[slot] / bank.m
+    idx = (env.i("cl_idx").long() + (lookahead / ds).round().long().clamp(min=1)) % bank.m
+    target = bank.cl[slot, idx]
+    bearing = torch.atan2(target[:, 1] - env.f("pos_y"), target[:, 0] - env.f("pos_x")) - env.f("heading")
+    bearing = torch.remainder(bearing + torch.pi, 2 * torch.pi) - torch.pi
+    steer = torch.where(bearing > 0.06, 0, torch.where(bearing < -0.06, 2, 1))
+    speed = torch.hypot(env.f("vel_x"), env.f("vel_y"))
+    mode = torch.where((bearing.abs() > 0.5) & (speed > 5.0), 3, 0)
+    return (mode + steer).to(torch.int64)

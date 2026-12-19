@@ -26,7 +26,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from engine.track_ref import CHAMPIONSHIP_SEEDS, TrackRng, _stars
+from engine.track_ref import CHAMPIONSHIP_SEEDS, TrackRng
 
 M = 256  # centreline points per track
 NCP = 16  # checkpoint gates
@@ -99,6 +99,19 @@ class Track:
                 "coins": self.coins[self.coins[:, 0] >= 0].tolist(),
             }
         )
+
+
+STAR_THRESHOLDS = (2.36, 3.55, 5.2, 6.61)  # score needed for 2, 3, 4, 5 stars
+
+
+def difficulty_score(lap_w: float, total_curv: float, hairpins: int, kmax_w: float) -> float:
+    """Higher = harder: more turning per lap, more hairpins, tighter tightest corner, longer lap."""
+    return 0.55 * (total_curv / (2 * math.pi) - 1.0) + 0.45 * hairpins + 1.2 * kmax_w + 0.012 * lap_w
+
+
+def stars(lap_w: float, total_curv: float, hairpins: int, kmax_w: float) -> int:
+    score = difficulty_score(lap_w, total_curv, hairpins, kmax_w)
+    return 1 + sum(score >= t for t in STAR_THRESHOLDS)
 
 
 def resample_closed(cl: np.ndarray, m: int) -> tuple[np.ndarray, float]:
@@ -320,7 +333,8 @@ def build_track(cl_raw: np.ndarray, grid: int, half_width: float, seed: int, m: 
         seed=seed, grid=G, half_width=hw, tiles=tiles, height=height, seg=seg.astype(np.uint8),
         cl=cl.astype(f32), kappa=kappa.astype(f32), length=length, shortcuts=shortcuts, coins=coins,
         total_curvature=total_curv, hairpins=hairpins, boosts=len(boost_starts), elevation=elevation,
-        difficulty=_stars(length * 5.2 / w, total_curv, hairpins, float(ak.max()) * w / 5.2, elevation),
+        difficulty=stars(length / w, total_curv, hairpins, float(ak.max()) * w),
+        info={"difficulty_score": difficulty_score(length / w, total_curv, hairpins, float(ak.max()) * w)},
     )
 
 

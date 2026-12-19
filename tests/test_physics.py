@@ -237,3 +237,23 @@ def test_observation_render(blob_tracks):
     env2 = make_env(blob_tracks, 64, seed=9, ego_view=False)
     env2.reset()
     assert not torch.equal(env2.render(), obs)
+
+
+def test_generated_tracks_are_drivable():
+    """The real generator's tracks: a centreline-following driver laps nearly all of them."""
+    from engine.env import follow_centreline
+    from engine.trackgen import make_track
+
+    tracks = [make_track(s) for s in range(1_000_000, 1_000_032)]
+    assert sum(t.n_shortcuts > 0 for t in tracks) >= 5 and all(t.n_coins > 0 for t in tracks)
+    env = make_env(tracks, 512, seed=7, max_steps=100000, stuck_limit=100000, random_start=False)
+    env.reset(stagger=False)
+    for _ in range(3000):
+        env.step(follow_centreline(env))
+    lapped = env.i("lap_count") >= 1
+    slots = env.i("track_slot").long()
+    per_track = torch.zeros(len(tracks), device="cuda").index_add_(0, slots, lapped.float())
+    count = torch.zeros(len(tracks), device="cuda").index_add_(0, slots, torch.ones_like(lapped, dtype=torch.float32))
+    done_share = per_track[count > 0] / count[count > 0]
+    assert float((done_share > 0.5).float().mean()) >= 0.95, f"tracks nobody can lap: {done_share.cpu().tolist()}"
+    assert int(env.i("n_coin").sum()) > 0 and int(env.i("n_boost").sum()) > 0

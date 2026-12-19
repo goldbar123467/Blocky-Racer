@@ -1,6 +1,6 @@
 """Phase 1 benchmark: physics throughput with random actions.
 
-    uv run python scripts/bench_physics.py [--n 2048 4096] [--seconds 3] [--grid 64]
+    uv run python scripts/bench_physics.py [--n 2048 4096] [--seconds 3] [--tracks 32]
 
 Two paths are timed for each N:
   kernel   random actions drawn inside the kernel, many physics steps per launch, and
@@ -23,9 +23,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import torch  # noqa: E402
 
-from engine import native, track_ref  # noqa: E402
+from engine import native  # noqa: E402
 from engine.env import RacerEnv, TrackBank  # noqa: E402
-from engine.track_build import build_track  # noqa: E402
+from engine.trackgen import make_track  # noqa: E402
 
 
 def rss_mb() -> float:
@@ -44,7 +44,7 @@ def main() -> None:
     ap.add_argument("--chunk", type=int, default=500, help="physics steps per launch on the kernel path")
     a = ap.parse_args()
 
-    tracks = [build_track(track_ref.generate(s).cl, 64, 2.6, s) for s in range(a.tracks)]
+    tracks = [make_track(s) for s in range(a.tracks)]
     bank = TrackBank.from_tracks(tracks)
     cores = os.cpu_count() or 1
     print(f"{native.build_info()} | {torch.cuda.get_device_name(0)} | {a.tracks} tracks | {cores} CPU threads")

@@ -6,12 +6,12 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-SEED="${1:-8}"
+SEED="${1:-1000007}"
 shift || true
 STYLES=("$@")
 [ ${#STYLES[@]} -gt 0 ] || STYLES=(voxel holo)
 
-uv run python -m engine.track_ref out/tracks "$SEED" > /dev/null
+uv run python -m engine.trackgen out/tracks "$SEED" > /dev/null
 ROOT_WIN="$(wslpath -w "$PWD")"
 mkdir -p out/bmcp art/renders
 for STYLE in "${STYLES[@]}"; do

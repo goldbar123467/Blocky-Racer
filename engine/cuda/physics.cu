@@ -116,6 +116,9 @@ __device__ void reset_env(int i, const BloxyIParams& ip, const BloxyEnvPtrs& p, 
     // Staggered start (SPEC 4.2): the time-limit clock starts at a random offset so
     // that envs do not all hit max_steps on the same frame.
     SI(step_count) = stagger ? (int)(r[2] % (uint32_t)ip.max_steps) : 0;
+    // Same for the stuck clock: karts that never reach a gate would otherwise all
+    // respawn on the same frame, every stuck_limit steps.
+    SI(stuck_steps) = stagger ? (int)(r[3] % (uint32_t)ip.stuck_limit) : 0;
 }
 
 __global__ void reset_kernel(BloxyIParams ip, BloxyFParams fp, BloxyEnvPtrs p, int stagger) {
@@ -208,7 +211,9 @@ __global__ void step_kernel(BloxyIParams ip, BloxyFParams fp, BloxyEnvPtrs p, in
         if (mode == 0) {
             vf += fp.accel * (1.0f - vf / fp.vmax) * dt;
         } else {
-            if (mode == 2 && !drifting) vf = toward_zero(vf, fp.brake * dt);
+            // Drift-brake with the wheel straight is the brake; with steer but too slow
+            // to drift it just coasts (so an untrained policy is not braking a third of the time).
+            if (mode == 2 && steer == 0.0f) vf = toward_zero(vf, fp.brake * dt);
             if (!drifting) vf = toward_zero(vf, fp.roll * dt);
             drag += fp.drag;
         }

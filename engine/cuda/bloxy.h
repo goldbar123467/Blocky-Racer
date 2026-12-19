@@ -39,8 +39,8 @@ enum BloxyTile : uint8_t {
     X(radius, 0.40f)         /* kart collision circle */ \
     X(accel, 9.0f)           /* thrust at rest; tapers to 0 at vmax */ \
     X(vmax, 11.0f) \
-    X(brake, 16.0f) \
-    X(roll, 2.0f)            /* constant deceleration off throttle */ \
+    X(brake, 10.0f)          /* drift-brake with the wheel straight */ \
+    X(roll, 1.0f)            /* constant deceleration off throttle */ \
     X(drag, 0.3f)            /* linear drag off throttle, 1/s */ \
     X(overspeed, 1.6f)       /* extra drag on speed above vmax, 1/s */ \
     X(grass_drag, 1.2f)      /* extra linear drag on grass, 1/s */ \
