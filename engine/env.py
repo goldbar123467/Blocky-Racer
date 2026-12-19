@@ -70,7 +70,7 @@ class RacerEnv:
         self.bank, self.n = bank, n
         dev = bank.tiles.device
         self._inames, self._fnames = native.names(0), native.names(1)
-        self.sf_names, self.si_names = native.names(2), native.names(3)
+        self.sf_names, self.si_names, self.info_names = native.names(2), native.names(3), native.names(4)
         ivals = dict(n=n, grid=bank.grid, m=bank.m, ncp=ncp, bank=bank.size, max_steps=max_steps,
                      stuck_limit=stuck_limit, boost_cooldown=boost_cooldown, random_start=int(random_start),
                      seed_lo=ctypes.c_int32(seed & 0xFFFFFFFF).value, seed_hi=ctypes.c_int32((seed >> 32) & 0xFFFFFFFF).value)
@@ -123,12 +123,17 @@ class RacerEnv:
         """
         native.check(self._lib.bloxy_env_step(self._ip, self._fp, self._ptrs(actions), repeat))
 
-    def render(self) -> torch.Tensor:
-        """Draw every environment's observation into env.obs (in place) and return it."""
-        size = self.obs.shape[-1]
-        native.check(self._lib.bloxy_env_raster(self._ip, self._ptrs(None), self._seg, self._obs, size, size,
+    def render(self, out: torch.Tensor | None = None) -> torch.Tensor:
+        """Draw every environment's observation, in place, into env.obs or into `out`
+        (any contiguous (n, 4, S, S) uint8 CUDA tensor, e.g. one step of a rollout buffer)."""
+        target = self.obs if out is None else out
+        if target.shape != self.obs.shape:
+            raise ValueError(f"expected {tuple(self.obs.shape)}, got {tuple(target.shape)}")
+        ptr = self._obs if out is None else native.dptr(out, torch.uint8)
+        size = target.shape[-1]
+        native.check(self._lib.bloxy_env_raster(self._ip, self._ptrs(None), self._seg, ptr, size, size,
                                                 int(self.ego_view), self.pixels_per_tile, self._car_row))
-        return self.obs
+        return target
 
     def f(self, name: str) -> torch.Tensor:
         """A float state row, e.g. f("pos_x"): a view, not a copy."""

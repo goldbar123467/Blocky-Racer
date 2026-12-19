@@ -12,7 +12,7 @@
 
 #include "bloxy.h"
 
-#define BLOXY_ABI_VERSION 3
+#define BLOXY_ABI_VERSION 4
 
 // The parameter structs cross the ABI as flat int32 / float arrays in table order.
 #define X(name) +1
@@ -46,13 +46,14 @@ int bloxy_hello_axpb(void* x, int64_t n, float a, float b) {
 int bloxy_wait(int poll_us) { return bloxy_cuda_wait(poll_us); }
 
 // Comma-separated names, in table order. which: 0 int params, 1 float params,
-// 2 float state rows, 3 int state rows.
+// 2 float state rows, 3 int state rows, 4 episode summary columns.
 const char* bloxy_names(int which) {
     switch (which) {
 #define X(name) #name ","
         case 0: return BLOXY_IPARAMS(X);
         case 2: return BLOXY_SF(X);
         case 3: return BLOXY_SI(X);
+        case 4: return BLOXY_INFO(X);
 #undef X
 #define X(name, def) #name ","
         case 1: return BLOXY_FPARAMS(X);

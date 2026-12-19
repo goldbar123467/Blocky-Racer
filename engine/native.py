@@ -11,7 +11,7 @@ from pathlib import Path
 
 import torch
 
-ABI_VERSION = 3
+ABI_VERSION = 4
 LIB_PATH = Path(__file__).resolve().parent.parent / "build" / "libbloxy.so"
 
 _lib: ctypes.CDLL | None = None
@@ -99,7 +99,7 @@ def wait(poll_us: int = 200) -> None:
 
 
 def names(which: int) -> list[str]:
-    """0 int params, 1 float params, 2 float state rows, 3 int state rows."""
+    """0 int params, 1 float params, 2 float state rows, 3 int state rows, 4 episode summary columns."""
     return [s for s in lib().bloxy_names(which).decode().split(",") if s]
 
 

@@ -82,6 +82,28 @@ open with the "MCP for Blender" add-on running.
 - Do not use the MCP server's paid or online tools (generate_3d, generate_image,
   generate_video, render_cloud, import_asset) unless Clark asks.
 
+## The web view (Three.js)
+
+`web/src/voxelWorld.ts` and `web/src/holoWorld.ts` mirror `style_voxel()` and
+`style_holo()` block for block, with the same hashes (`geo.ts`), so a seed looks the same
+in the browser as in Blender. Change a look in both places.
+
+- Colours come from `palette.py` through the server's track message; do not hard-code a
+  second copy in the web code.
+- Voxel grain is a shader patch on a Lambert material (`grainMaterial`), not a texture.
+  It fades out when a texel is smaller than a pixel, so the circuit view does not shimmer.
+- Lighting was tuned against the renders: sun 4.6, sky fill lifted 40% toward white at
+  2.2. With a weaker or more saturated fill the road goes navy and the grass goes dark.
+- The sun's shadow map is rendered once per track. Karts get a contact-shadow quad.
+- Hologram brightness is set by the colour gains in `holoWorld.ts` and the kart
+  materials in `isoScene.ts`. Above about 1.0 a cluster of karts blooms into a white blob.
+- HUD: slate panels (`#12151C`), one gold accent (`#F2B632`), Barlow Condensed for
+  numbers and names, slanted slab ends. Chart lines use `#C98F1C`, which passes the
+  dataviz lightness check on the dark panel; the brighter gold does not.
+- Screenshots without a visible browser: `tools/webshot.sh NAME "look=holo&camera=circuit"`
+  (headless Windows Chrome, real GPU) writes `out/web/NAME.png`. Deep links: `look`,
+  `camera`, `pit=1`, `zoom`, `shadows=0`.
+
 ## Review loop (do this before showing anything)
 
 1. Render `grid` (close) and `overview` (whole track) for the look you touched.

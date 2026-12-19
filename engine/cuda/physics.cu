@@ -397,10 +397,18 @@ __global__ void step_kernel(BloxyIParams ip, BloxyFParams fp, BloxyEnvPtrs p, in
 
     if (done) {
         float* info = p.info + (size_t)i * BLOXY_NINFO;
-        info[0] = ep_return;
-        info[1] = (float)ep_len;
-        info[2] = (float)laps;
-        info[3] = best_ms * 0.001f;
+        info[BLOXY_INFO_ep_return] = ep_return;
+        info[BLOXY_INFO_ep_len] = (float)ep_len;
+        info[BLOXY_INFO_laps] = (float)laps;
+        info[BLOXY_INFO_best_lap_s] = best_ms * 0.001f;
+        info[BLOXY_INFO_track_slot] = (float)slot;
+        info[BLOXY_INFO_done_flag] = (float)done;
+        info[BLOXY_INFO_n_wall] = (float)n_wall;
+        info[BLOXY_INFO_n_boost] = (float)n_boost;
+        info[BLOXY_INFO_n_drift] = (float)n_drift;
+        info[BLOXY_INFO_n_coin] = (float)n_coin;
+        info[BLOXY_INFO_n_shortcut] = (float)n_shortcut;
+        info[BLOXY_INFO_n_clean] = (float)n_clean;
         SI(episode) = episode;
         reset_env(i, ip, p, false);
     } else {

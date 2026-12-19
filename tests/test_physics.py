@@ -126,7 +126,7 @@ def test_stuck_karts_respawn(blob_tracks):
             assert not env.done.any()
     assert (env.done == 1).all(), "stuck flag on the 300th idle step"
     assert (env.i("episode") == 2).all() and (env.i("ep_len") == 0).all()
-    assert torch.allclose(env.info[:, 1], torch.full((32,), 300.0, device="cuda"))
+    assert torch.allclose(env.info[:, env.info_names.index("ep_len")], torch.full((32,), 300.0, device="cuda"))
 
 
 def test_pursuit_driver_completes_laps(blob_tracks):

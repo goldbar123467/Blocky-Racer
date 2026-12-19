@@ -89,6 +89,11 @@ enum BloxyTile : uint8_t {
     /* per-episode event counters (the broadcast's points come from these) */ \
     X(n_wall) X(n_boost) X(n_drift) X(n_coin) X(n_shortcut) X(n_clean)
 
+// Episode summary, one (n, NINFO) float row per env, written when the episode ends.
+#define BLOXY_INFO(X) \
+    X(ep_return) X(ep_len) X(laps) X(best_lap_s) X(track_slot) X(done_flag) \
+    X(n_wall) X(n_boost) X(n_drift) X(n_coin) X(n_shortcut) X(n_clean)
+
 struct BloxyIParams {
 #define X(name) int32_t name;
     BLOXY_IPARAMS(X)
@@ -112,9 +117,15 @@ enum BloxySI : int {
     BLOXY_NSI
 };
 
+enum BloxyInfo : int {
+#define X(name) BLOXY_INFO_##name,
+    BLOXY_INFO(X)
+#undef X
+    BLOXY_NINFO
+};
+
 enum {
     BLOXY_NAUX = 6,   // policy side inputs (SPEC 5.1)
-    BLOXY_NINFO = 4,  // return, length, laps, best lap (s)
     BLOXY_KSC = 4,    // shortcut slots per track
     BLOXY_NSC = 6,    // floats per shortcut: ax, ay, bx, by, s at a, lap distance gained
     BLOXY_KCOIN = 16, // coin slots per track
