@@ -5,6 +5,7 @@
     env.reset()
     env.step(actions)            # actions: (n,) int64 CUDA tensor, 0..8
     env.reward, env.done, env.aux, env.info, env.f("pos_x"), env.i("lap_count")
+    env.render()                 # fills env.obs: (n, 4, 64, 64) uint8, RGB + tactical mask
 
 Everything lives in pre-allocated CUDA tensors; step() launches one kernel and returns
 without waiting for it (PyTorch ops queued afterwards run in order on the same stream).
@@ -30,8 +31,8 @@ ACTION_NAMES = [f"{m}+{s}" for m in ("throttle", "coast", "drift") for s in ("le
 class TrackBank:
     """B tracks on the GPU: tiles (B, G, G) u8, cl (B, M, 2), length (B,), shortcuts, coins."""
 
-    def __init__(self, tiles, cl, length, shortcuts, coins, height=None, tracks=None):
-        self.tiles, self.cl, self.length = tiles, cl, length
+    def __init__(self, tiles, cl, length, shortcuts, coins, seg, height=None, tracks=None):
+        self.tiles, self.cl, self.length, self.seg = tiles, cl, length, seg
         self.shortcuts, self.coins, self.height = shortcuts, coins, height
         self.tracks = tracks  # the CPU-side Track objects (metadata), if kept
         self.size, self.grid = tiles.shape[0], tiles.shape[1]
@@ -54,6 +55,7 @@ class TrackBank:
             length=torch.tensor([float(t.length) for t in tracks], dtype=torch.float32, device=device),
             shortcuts=stack(shortcuts, torch.float32),
             coins=stack(coins, torch.float32),
+            seg=stack(lambda t: t.seg, torch.uint8),
             height=stack(lambda t: t.height, torch.uint8),
             tracks=list(tracks),
         )
@@ -61,7 +63,8 @@ class TrackBank:
 
 class RacerEnv:
     def __init__(self, bank: TrackBank, n: int = 2048, seed: int = 0, ncp: int = 16, max_steps: int = 3000,
-                 stuck_limit: int = 300, boost_cooldown: int = 20, random_start: bool = True, **fparams: float):
+                 stuck_limit: int = 300, boost_cooldown: int = 20, random_start: bool = True,
+                 obs_size: int = 64, ego_view: bool = True, pixels_per_tile: float = 3.5, **fparams: float):
         if bank.m % ncp:
             raise ValueError("centreline points must be a multiple of the gate count")
         self.bank, self.n = bank, n
@@ -96,6 +99,12 @@ class RacerEnv:
             native.dptr(self.aux, torch.float32), native.dptr(self.info, torch.float32),
         ]
         self._lib = native.lib()
+        # Observation: isometric RGB + tactical mask. With the ego view the kart sits
+        # in the lower part of the frame so more of the road ahead is visible.
+        self.obs = torch.zeros((n, 4, obs_size, obs_size), dtype=torch.uint8, device=dev)
+        self.ego_view, self.pixels_per_tile = ego_view, pixels_per_tile
+        self._car_row = obs_size * (0.72 if ego_view else 0.5)
+        self._seg, self._obs = native.dptr(bank.seg, torch.uint8), native.dptr(self.obs, torch.uint8)
 
     def _ptrs(self, actions: torch.Tensor | None):
         a = ctypes.c_void_p(None) if actions is None else native.dptr(actions, torch.int64)
@@ -113,6 +122,13 @@ class RacerEnv:
         actions=None makes the kernel draw uniform random actions itself (benchmarks).
         """
         native.check(self._lib.bloxy_env_step(self._ip, self._fp, self._ptrs(actions), repeat))
+
+    def render(self) -> torch.Tensor:
+        """Draw every environment's observation into env.obs (in place) and return it."""
+        size = self.obs.shape[-1]
+        native.check(self._lib.bloxy_env_raster(self._ip, self._ptrs(None), self._seg, self._obs, size, size,
+                                                int(self.ego_view), self.pixels_per_tile, self._car_row))
+        return self.obs
 
     def f(self, name: str) -> torch.Tensor:
         """A float state row, e.g. f("pos_x"): a view, not a copy."""

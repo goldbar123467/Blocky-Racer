@@ -25,7 +25,7 @@ import palette as P  # noqa: E402
 
 importlib.reload(P)
 
-GRASS, ASPHALT, CURB, WALL, BOOST, GATE, START = range(7)
+GRASS, ASPHALT, CURB, WALL, BOOST, GATE, START, SHORTCUT, COIN = range(9)
 KART_SCALE = 1.1
 
 
@@ -305,7 +305,7 @@ class TrackData:
                     nxt[k] = min(self.clear[k], m + 1)
             self.clear = nxt
 
-        road_like = (ASPHALT, CURB, BOOST, GATE, START)
+        road_like = (ASPHALT, CURB, BOOST, GATE, START, SHORTCUT, COIN)
         self.inner = [False] * (G * G)
         for iy in range(G):
             for ix in range(G):
@@ -454,6 +454,8 @@ def style_holo(T, B, S):
         "chk_d": make_mat("H_chk_d", S["check_dark"]),
         "gate": make_mat("H_gate", S["gate"], emit=4.0),
         "table": make_mat("H_table", S["table"], rough=0.25),
+        "seam_sc": make_mat("H_seam_sc", S["shortcut"], emit=2.2),
+        "coin": make_mat("H_coin", S["coin"], emit=5.0),
     }
     G = T.G
     under, plate = tmpl_box((1, 1, 0.02)), tmpl_box((0.9, 0.9, 0.03))
@@ -474,8 +476,10 @@ def style_holo(T, B, S):
                 B.add("seam", under, (x, y, h - 0.03))
                 B.add("plate", plate, (x, y, h))
                 continue
-            B.add("seam_road", under, (x, y, h - 0.03))
+            B.add("seam_sc" if t == SHORTCUT else "seam_road", under, (x, y, h - 0.03))
             B.add("plate_road", plate, (x, y, h))
+            if t == COIN:
+                B.add("coin", tmpl_box((0.3, 0.3, 0.3)), (x, y, h + 0.45), rot=math.pi / 4)
             if t == WALL and T.inner[k]:
                 hot = abs(T.kappa[s]) > 0.085
                 B.add("frame_hot" if hot else "frame", frame, (x, y, h + 0.32))
@@ -516,6 +520,9 @@ def style_voxel(T, B, S):
         "leaf": make_mat("V_leaf", S["leaf"], rough=0.9, pixel=0.14),
         "leaf_alt": make_mat("V_leaf_alt", S["leaf_alt"], rough=0.9, pixel=0.14),
         "dirt": make_mat("V_dirt", S["dirt"], rough=0.95, pixel=0.10),
+        "path": make_mat("V_path", S["shortcut"], rough=0.95, pixel=0.14, side=S["dirt"]),
+        "path_alt": make_mat("V_path_alt", S["shortcut_alt"], rough=0.95, pixel=0.14, side=S["dirt"]),
+        "coin": make_mat("V_coin", S["coin"], rough=0.3, metal=0.6, emit=0.5, pixel=0.05),
     }
     G = T.G
     tall, blk = tmpl_box((1, 1, 2)), tmpl_box((1, 1, 1))
@@ -560,6 +567,12 @@ def style_voxel(T, B, S):
                 B.add("boost", chev, (x, y, h), rot=math.atan2(tan.y, tan.x))
             elif t in (GATE, START):
                 B.add("road", blk, (x, y, h - 0.5))
+            elif t == SHORTCUT:
+                B.add("path" if hash01(ix, iy, 11) < 0.6 else "path_alt", blk, (x, y, h - 0.5 - 0.0625))
+            elif t == COIN:
+                B.add("road", blk, (x, y, h - 0.5))
+                tan = (T.cl[(s + 1) % T.M] - T.cl[s]).normalized()
+                B.add("coin", tmpl_box((0.125, 0.5, 0.5)), (x, y, h + 0.5), rot=math.atan2(tan.y, tan.x))
     gate_lines(B, T, "line", width=0.25, lift=0.0)
     start_band(B, T, "chk_l", "chk_d", cell=0.5, rows=4, lift=0.0)
     arches(B, T, "gate", "chk_l", "chk_l", "chk_d", post_bevel=0.0)
@@ -789,7 +802,7 @@ def build(style, track_json, out_dir=None, shots=("grid", "mid"), res=(1920, 108
     twisty = max(range(T.M), key=lambda i: sum(abs(T.kappa[(i + j) % T.M]) for j in range(-6, 7)))
     tw = T.cl[twisty]
     cams = {
-        "overview": make_camera(sc, f"{prefix}_CamOverview", (G / 2, G / 2, 0), 96.0),
+        "overview": make_camera(sc, f"{prefix}_CamOverview", (G / 2, G / 2, 0), 1.5 * G),
         "mid": make_camera(sc, f"{prefix}_CamMid", (tw.x, tw.y, 0), 36.0),
         "grid": make_camera(sc, f"{prefix}_CamGrid", (start.x, start.y, 0.3), 15.0),
     }

@@ -7,6 +7,8 @@ Two paths are timed for each N:
            the CPU sleeps while it waits: the number for the SPEC's exit criterion
   api      one launch per step with actions made by torch.randint, the way training
            drives it (this one keeps a CPU core busy issuing launches)
+  +raster  one physics step and one (n, 4, 64, 64) observation render per step: the
+           number for the Phase 2 exit criterion
 """
 
 from __future__ import annotations
@@ -70,6 +72,18 @@ def main() -> None:
             steps += 200
         wall, cpu = time.perf_counter() - t0, time.process_time() - c0
         print(f"{n:>6} {'api':>7} {n * steps / wall:>14,.0f} {cpu / wall:>13.1%} {cpu / wall / cores:>10.2%} {rss_mb():>8.0f}")
+
+        steps, t0, c0 = 0, time.perf_counter(), time.process_time()
+        while time.perf_counter() - t0 < a.seconds:
+            for _ in range(100):
+                env.step(None)
+                env.render()
+            native.wait(100)
+            steps += 100
+        native.sync()
+        wall, cpu = time.perf_counter() - t0, time.process_time() - c0
+        print(f"{n:>6} {'+raster':>7} {n * steps / wall:>14,.0f} {cpu / wall:>13.1%} {cpu / wall / cores:>10.2%} {rss_mb():>8.0f}"
+              f"   VRAM held by torch {torch.cuda.memory_reserved() / 2**20:.0f} MB")
 
         laps = int(env.i("lap_count").sum())
         print(f"       sanity: {int(env.i('n_wall').sum())} wall hits, {laps} laps in progress, "

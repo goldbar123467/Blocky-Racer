@@ -12,7 +12,7 @@
 
 #include "bloxy.h"
 
-#define BLOXY_ABI_VERSION 2
+#define BLOXY_ABI_VERSION 3
 
 // The parameter structs cross the ABI as flat int32 / float arrays in table order.
 #define X(name) +1
@@ -87,6 +87,14 @@ int bloxy_env_step(const int32_t* ip, const float* fp, void* const* ptrs, int re
     BloxyIParams i; BloxyFParams f; BloxyEnvPtrs p;
     std::memcpy(&i, ip, sizeof i); std::memcpy(&f, fp, sizeof f); std::memcpy(&p, ptrs, sizeof p);
     return bloxy_launch_step(i, f, p, repeat);
+}
+
+int bloxy_env_raster(const int32_t* ip, void* const* ptrs, const void* seg, void* obs, int width, int height,
+                     int ego, float ppt, float car_row) {
+    BloxyIParams i; BloxyEnvPtrs p;
+    std::memcpy(&i, ip, sizeof i); std::memcpy(&p, ptrs, sizeof p);
+    return bloxy_launch_raster(i, p, static_cast<const uint8_t*>(seg), static_cast<uint8_t*>(obs), width, height,
+                               ego, ppt, car_row);
 }
 
 void bloxy_philox(const uint32_t* ctr, const uint32_t* key, uint32_t* out) { bloxy_philox_host(ctr, key, out); }

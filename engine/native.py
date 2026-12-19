@@ -11,7 +11,7 @@ from pathlib import Path
 
 import torch
 
-ABI_VERSION = 2
+ABI_VERSION = 3
 LIB_PATH = Path(__file__).resolve().parent.parent / "build" / "libbloxy.so"
 
 _lib: ctypes.CDLL | None = None
@@ -50,6 +50,9 @@ def lib() -> ctypes.CDLL:
     for fn in (cdll.bloxy_env_reset, cdll.bloxy_env_step):
         fn.restype = ctypes.c_int
         fn.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int]
+    cdll.bloxy_env_raster.restype = ctypes.c_int
+    cdll.bloxy_env_raster.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int,
+                                      ctypes.c_int, ctypes.c_int, ctypes.c_float, ctypes.c_float]
     cdll.bloxy_philox.restype = None
     cdll.bloxy_philox.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p]
 

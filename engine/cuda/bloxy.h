@@ -145,6 +145,10 @@ int bloxy_launch_reset(const BloxyIParams& ip, const BloxyFParams& fp, const Blo
 int bloxy_launch_step(const BloxyIParams& ip, const BloxyFParams& fp, const BloxyEnvPtrs& p, int repeat);
 void bloxy_philox_host(const uint32_t ctr[4], const uint32_t key[2], uint32_t out[4]);
 
+// iso_raster.cu: obs is (n, 4, height, width) uint8; seg is (bank, grid, grid) uint8
+int bloxy_launch_raster(const BloxyIParams& ip, const BloxyEnvPtrs& p, const uint8_t* seg, uint8_t* obs,
+                        int width, int height, int ego, float ppt, float car_row);
+
 // util (hello.cu)
 int bloxy_cuda_sync();
 int bloxy_cuda_wait(int poll_us);

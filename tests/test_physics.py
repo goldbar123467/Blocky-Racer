@@ -211,3 +211,29 @@ def test_step_is_zero_copy(blob_tracks):
     native.sync()
     assert ptrs == [t.data_ptr() for t in (env.sf, env.si, env.reward, env.done, env.aux)]
     assert torch.cuda.memory_allocated() == allocated
+
+
+def test_observation_render(blob_tracks):
+    env = make_env(blob_tracks, 64, seed=9)
+    env.reset()
+    for _ in range(60):
+        env.step(pursuit(env))
+    ptr = env.obs.data_ptr()
+    obs = env.render()
+    assert obs.shape == (64, 4, 64, 64) and obs.dtype == torch.uint8 and obs.data_ptr() == ptr
+    rgb, mask = obs[:, :3].float(), obs[:, 3].float()
+    # The kart is drawn at a fixed place in the ego view: white nose, cyan body.
+    row, col = int(64 * 0.72), 32
+    patch = rgb[:, :, row - 4:row + 2, col - 2:col + 2]
+    assert (patch.amax(dim=(1, 2, 3)) == 255).all()
+    # The tactical mask brightens in the driving direction: up the screen, on the road.
+    ahead, behind = mask[:, row - 14:row - 6, col - 1:col + 2], mask[:, row + 4:row + 10, col - 1:col + 2]
+    on_road = (ahead.amin(dim=(1, 2)) >= 40) & (behind.amin(dim=(1, 2)) >= 40)
+    assert int(on_road.sum()) > 20
+    brighter = (ahead.mean(dim=(1, 2)) > behind.mean(dim=(1, 2)) + 10)[on_road]
+    assert float(brighter.float().mean()) > 0.9  # a kart knocked sideways by a wall is the exception
+    # Walls and road are both in view and clearly apart in the picture.
+    assert float((mask == 0).float().mean()) > 0.05 and float((mask >= 40).float().mean()) > 0.1
+    env2 = make_env(blob_tracks, 64, seed=9, ego_view=False)
+    env2.reset()
+    assert not torch.equal(env2.render(), obs)
